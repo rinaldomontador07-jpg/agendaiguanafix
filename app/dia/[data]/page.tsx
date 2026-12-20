@@ -7,6 +7,8 @@ import { supabase } from "@/lib/supabase";
 import { useDados } from "@/lib/useDados";
 import {
   DIFICULDADES,
+  LIMITE_POR_DIA,
+  primeiroNome,
   corDificuldade,
   dataCurta,
   diaSemana,
@@ -49,6 +51,11 @@ function Dia({ data }: { data: string }) {
   const ativos = (dados ?? []).filter((v) => v.status === "ativo");
   const removidos = (dados ?? []).filter((v) => v.status === "removido");
   const total = ativos.reduce((s, v) => s + (v.valor_centavos ?? 0), 0);
+  const porColaborador = new Map<string, number>();
+  for (const v of ativos) {
+    const n = primeiroNome(v.employee_nome);
+    porColaborador.set(n, (porColaborador.get(n) ?? 0) + 1);
+  }
 
   const secao = (titulo: string, lista: VisitaDia[]) => (
     <>
@@ -76,6 +83,15 @@ function Dia({ data }: { data: string }) {
       <main>
         {erro && <div className="erro">Erro ao carregar: {erro}</div>}
         {!dados && !erro && <div className="vazio-msg">Carregando…</div>}
+        {porColaborador.size > 0 && (
+          <div className="colabs">
+            {[...porColaborador].map(([nome, qtd]) => (
+              <span key={nome} className={`colab${qtd >= LIMITE_POR_DIA ? " cheio" : ""}`}>
+                {nome} {qtd}/{LIMITE_POR_DIA}
+              </span>
+            ))}
+          </div>
+        )}
         {dados && (
           <>
             {secao("Manhã", ativos.filter(ehManha))}
@@ -107,7 +123,7 @@ function Trabalho({ v, onDificuldade }: { v: VisitaDia; onDificuldade?: (d: Difi
         <span className="valor">{reais(v.valor_centavos)}</span>
       </div>
       <div className="det">
-        🕐 {horario(v)} · {v.codigo}
+        🕐 {horario(v)} · 👤 {primeiroNome(v.employee_nome)} · {v.codigo}
         {mapa && (
           <>
             {" · "}

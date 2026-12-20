@@ -1,36 +1,44 @@
 -- =====================================================================
 -- Agenda IguanaFix - estrutura do banco
 -- Cole tudo no Supabase: SQL Editor > New query > Run
+-- ATENÇÃO: este script recria as tabelas do zero (apaga os dados delas).
 -- =====================================================================
 
--- ---------- Perfis: liga o login do app ao montador da IguanaFix ----------
-create table if not exists public.perfis (
-  user_id     uuid primary key references auth.users on delete cascade,
-  nome        text   not null,
-  employee_id bigint not null unique   -- id do "assignedEmployee" na API da IguanaFix
+drop table if exists public.push_inscricoes cascade;
+drop table if exists public.eventos cascade;
+drop table if exists public.visitas cascade;
+drop table if exists public.perfis cascade;
+drop function if exists public.minha_conta() cascade;
+drop function if exists public.meu_employee_id() cascade;
+
+-- ---------- Perfis: liga o login do app a uma conta da IguanaFix ----------
+-- conta = nome curto usado no n8n (ex.: 'rinaldo', 'lucas'). Cada login vê só a sua conta.
+create table public.perfis (
+  user_id uuid primary key references auth.users on delete cascade,
+  nome    text not null,
+  conta   text not null
 );
 
 alter table public.perfis enable row level security;
-drop policy if exists "ver proprio perfil" on public.perfis;
 create policy "ver proprio perfil" on public.perfis
   for select using (user_id = auth.uid());
 revoke insert, update, delete on public.perfis from anon, authenticated;
 
--- Função auxiliar: employee_id de quem está logado
-create or replace function public.meu_employee_id()
-returns bigint language sql stable security definer set search_path = public as $$
-  select employee_id from public.perfis where user_id = auth.uid()
+-- Função auxiliar: conta de quem está logado
+create function public.minha_conta()
+returns text language sql stable security definer set search_path = public as $$
+  select conta from public.perfis where user_id = auth.uid()
 $$;
 
 -- ---------- Visitas (trabalhos da agenda) ----------
-create table if not exists public.visitas (
+create table public.visitas (
   job_id          bigint primary key,           -- jobId da IguanaFix (não muda ao reagendar)
   visit_id        bigint not null,
-  conta           text   not null,              -- qual conta/token trouxe esse trabalho
-  employee_id     bigint,
+  conta           text   not null,              -- de qual conta da IguanaFix veio
+  employee_id     bigint,                       -- colaborador em que o trabalho está registrado
   employee_nome   text,
   data            date   not null,
-  periodo         text   not null,              -- MORNING | AFTERNOON | ...
+  periodo         text   not null,              -- MORNING | AFTERNOON
   hora_inicio     int,
   hora_fim        int,
   bairro          text,
@@ -51,42 +59,39 @@ create table if not exists public.visitas (
   atualizado_em   timestamptz not null default now()
 );
 
-create index if not exists visitas_employee_data on public.visitas (employee_id, data);
-create index if not exists visitas_conta_status on public.visitas (conta, status);
+create index visitas_conta_data on public.visitas (conta, data);
+create index visitas_conta_status on public.visitas (conta, status);
 
 alter table public.visitas enable row level security;
-drop policy if exists "ver proprias visitas" on public.visitas;
-create policy "ver proprias visitas" on public.visitas
-  for select using (employee_id = public.meu_employee_id());
-drop policy if exists "editar dificuldade" on public.visitas;
+create policy "ver visitas da minha conta" on public.visitas
+  for select using (conta = public.minha_conta());
 create policy "editar dificuldade" on public.visitas
-  for update using (employee_id = public.meu_employee_id())
-  with check (employee_id = public.meu_employee_id());
+  for update using (conta = public.minha_conta())
+  with check (conta = public.minha_conta());
 
 -- O app só pode alterar a coluna "dificuldade"; o resto só o servidor (sync) altera
 revoke insert, update, delete on public.visitas from anon, authenticated;
 grant update (dificuldade) on public.visitas to authenticated;
 
 -- ---------- Eventos (histórico: removidos / reagendados) ----------
-create table if not exists public.eventos (
-  id          bigint generated always as identity primary key,
-  employee_id bigint not null,
-  job_id      bigint not null,
-  tipo        text   not null check (tipo in ('removido', 'reagendado')),
-  descricao   text   not null,
-  criado_em   timestamptz not null default now()
+create table public.eventos (
+  id         bigint generated always as identity primary key,
+  conta      text   not null,
+  job_id     bigint not null,
+  tipo       text   not null check (tipo in ('removido', 'reagendado')),
+  descricao  text   not null,
+  criado_em  timestamptz not null default now()
 );
 
-create index if not exists eventos_employee on public.eventos (employee_id, criado_em desc);
+create index eventos_conta on public.eventos (conta, criado_em desc);
 
 alter table public.eventos enable row level security;
-drop policy if exists "ver proprios eventos" on public.eventos;
-create policy "ver proprios eventos" on public.eventos
-  for select using (employee_id = public.meu_employee_id());
+create policy "ver eventos da minha conta" on public.eventos
+  for select using (conta = public.minha_conta());
 revoke insert, update, delete on public.eventos from anon, authenticated;
 
--- ---------- Inscrições de notificação push (um por celular) ----------
-create table if not exists public.push_inscricoes (
+-- ---------- Inscrições de notificação push (uma por celular) ----------
+create table public.push_inscricoes (
   endpoint   text primary key,
   user_id    uuid not null default auth.uid() references auth.users on delete cascade,
   p256dh     text not null,
@@ -95,6 +100,5 @@ create table if not exists public.push_inscricoes (
 );
 
 alter table public.push_inscricoes enable row level security;
-drop policy if exists "gerenciar proprias inscricoes" on public.push_inscricoes;
 create policy "gerenciar proprias inscricoes" on public.push_inscricoes
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());

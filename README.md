@@ -15,8 +15,9 @@ API IguanaFix ──(n8n, a cada 2 min)──► /api/sync (Vercel) ──► Su
   - mesmo `jobId` com outra data ou período → **reagendado**, sem aviso
   - `jobId` sumiu e a data era **futura** → **removido**, com aviso
   - `jobId` sumiu e a data era hoje ou passada → **concluído**, sem aviso
-  - `jobId` passou para outro montador → removido da agenda do montador antigo, com aviso
-- Cada login está ligado a um `employee_id` (o `assignedEmployee.id` da API) e só enxerga os próprios trabalhos.
+  - mudou só o colaborador → apenas atualiza
+- O dono do trabalho é a **conta** da IguanaFix (`rinaldo`, `lucas`), não o colaborador em que ele está registrado. Cada login está ligado a uma conta e só vê os trabalhos dela.
+- A tela do dia mostra quantos trabalhos cada colaborador tem naquele dia (limite de 6).
 - A **dificuldade** (Fácil, Fácil-médio, Médio, Difícil) é escolhida no app e nunca é sobrescrita pelo sync.
 
 ## Configuração (uma vez)
@@ -25,10 +26,13 @@ API IguanaFix ──(n8n, a cada 2 min)──► /api/sync (Vercel) ──► Su
 1. Abra **SQL Editor → New query**, cole o conteúdo de [`supabase/schema.sql`](supabase/schema.sql) e clique em **Run**.
 2. Em **Authentication → Users → Add user**, crie um usuário (e-mail e senha) para cada pessoa e marque **Auto Confirm User**.
 3. Em **Authentication → Sign In / Providers**, desative **Allow new users to sign up**, para ninguém mais criar conta.
-4. Ligue cada usuário ao seu montador no SQL Editor:
+4. Ligue cada usuário à sua conta no SQL Editor:
    ```sql
-   insert into perfis (user_id, nome, employee_id)
-   select id, 'Rinaldo', 18142 from auth.users where email = 'EMAIL_DO_RINALDO';
+   insert into perfis (user_id, nome, conta)
+   select id, 'Rinaldo', 'rinaldo' from auth.users where email = 'EMAIL_DO_RINALDO';
+
+   insert into perfis (user_id, nome, conta)
+   select id, 'Lucas', 'lucas' from auth.users where email = 'EMAIL_DO_LUCAS';
    ```
 5. Em **Project Settings → API Keys**, copie a chave `anon` / publishable e a `service_role` / secret.
 
@@ -39,10 +43,10 @@ API IguanaFix ──(n8n, a cada 2 min)──► /api/sync (Vercel) ──► Su
 
 ### 3. n8n
 1. Importe [`n8n/agenda-sincronizar.json`](n8n/agenda-sincronizar.json).
-2. No nó **Buscar agenda IguanaFix**, coloque a URL da agenda.
-3. No nó **Enviar para o app**, troque `SEU-APP` pelo endereço da Vercel e `COLE_AQUI_O_SYNC_SECRET` pelo `SYNC_SECRET`.
-4. Se o seu irmão tiver uma **conta separada** na IguanaFix, duplique os dois nós HTTP. Use a credencial dele e `?conta=irmao` na URL.
-5. Ative o workflow.
+2. Nos nós **Enviar Rinaldo** e **Enviar Lucas**, troque `SEU-APP` pelo endereço da Vercel e `COLE_AQUI_O_SYNC_SECRET` pelo `SYNC_SECRET`.
+3. Rode o workflow uma vez manualmente e confira se a quantidade de visitas no nó **Juntar páginas Rinaldo** bate com a agenda do app.
+4. Ative o workflow.
+5. **Conta do irmão (depois):** crie uma credencial *Header Auth* com o token dele, selecione-a no nó **Agenda Lucas** e reative os 3 nós do Lucas (botão direito → Activate).
 
 ### 4. No celular
 - **iPhone:** abra o site no **Safari** → **Compartilhar** → **Adicionar à Tela de Início**. Abra pelo ícone, faça login e toque em **Ligar notificações**. Precisa do iOS 16.4 ou mais novo.

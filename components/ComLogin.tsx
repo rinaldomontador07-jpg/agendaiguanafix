@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
-export type Perfil = { user_id: string; nome: string; employee_id: number };
+export type Perfil = { user_id: string; nome: string; conta: string };
 
 /** Só mostra o conteúdo se a pessoa estiver logada e tiver perfil cadastrado */
 export default function ComLogin({ children }: { children: (perfil: Perfil) => React.ReactNode }) {
@@ -22,7 +22,7 @@ export default function ComLogin({ children }: { children: (perfil: Perfil) => R
       }
       const { data: p } = await supabase()
         .from("perfis")
-        .select("user_id, nome, employee_id")
+        .select("user_id, nome, conta")
         .eq("user_id", data.session.user.id)
         .maybeSingle();
       if (!ativo) return;
@@ -38,7 +38,7 @@ export default function ComLogin({ children }: { children: (perfil: Perfil) => R
     return (
       <div className="login">
         <h1>Quase lá</h1>
-        <p>Seu login funcionou, mas ainda não está ligado a um montador. Peça para cadastrar seu perfil no Supabase.</p>
+        <p>Seu login funcionou, mas ainda não está ligado a uma conta. Peça para cadastrar seu perfil no Supabase.</p>
         <button className="botao sec" onClick={() => supabase().auth.signOut().then(() => router.replace("/login"))}>
           Sair
         </button>

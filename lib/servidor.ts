@@ -57,19 +57,9 @@ export async function enviarPush(userIds: string[], aviso: Aviso) {
   return { enviados };
 }
 
-/** Descobre quais usuários (logins) correspondem a cada employee_id */
-export async function usuariosPorEmployee(employeeIds: number[]) {
-  const mapa = new Map<number, string[]>();
-  if (employeeIds.length === 0) return mapa;
-  const { data, error } = await supabaseAdmin()
-    .from("perfis")
-    .select("user_id, employee_id")
-    .in("employee_id", employeeIds);
+/** Logins (user_id) que enxergam uma conta da IguanaFix */
+export async function usuariosDaConta(conta: string) {
+  const { data, error } = await supabaseAdmin().from("perfis").select("user_id").eq("conta", conta);
   if (error) throw error;
-  for (const p of data ?? []) {
-    const lista = mapa.get(p.employee_id) ?? [];
-    lista.push(p.user_id);
-    mapa.set(p.employee_id, lista);
-  }
-  return mapa;
+  return (data ?? []).map((p) => p.user_id as string);
 }

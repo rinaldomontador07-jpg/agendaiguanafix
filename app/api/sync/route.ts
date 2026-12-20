@@ -1,27 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { paraLinha, type VisitaIguana } from "@/lib/iguana";
-import { enviarPush, supabaseAdmin, usuariosPorEmployee } from "@/lib/servidor";
+import { enviarPush, supabaseAdmin, usuariosDaConta } from "@/lib/servidor";
 import { dataCurta, diaSemana, ehManha, hojeSP, reais } from "@/lib/formato";
 
 export const dynamic = "force-dynamic";
 
-type Linha = ReturnType<typeof paraLinha> & {
-  status?: string;
-  dificuldade?: string | null;
-};
+type Linha = ReturnType<typeof paraLinha> & { status?: string };
 
 /**
- * Recebe do n8n a resposta da agenda da IguanaFix e sincroniza com o banco.
+ * Recebe do n8n a agenda de UMA conta da IguanaFix e sincroniza com o banco.
  *
  * Chamada: POST /api/sync?conta=rinaldo
  *   header  x-sync-secret: <SYNC_SECRET>
- *   corpo   a resposta crua da API ({ success, data: { visits: [...] } })
+ *   corpo   { success: true, data: { visits: [...] } }  (todas as páginas juntas)
  *
- * Regras:
- *  - trabalho novo                      -> entra na agenda
- *  - mesmo jobId com outra data/período -> reagendado (sem notificação)
- *  - jobId passou para outro montador   -> removido da agenda do montador antigo (notifica)
- *  - jobId sumiu e a data era FUTURA    -> removido (notifica)
+ * Regras (o dono do trabalho é a CONTA, não o colaborador em que ele está registrado):
+ *  - trabalho novo                       -> entra na agenda
+ *  - mesmo jobId com outra data/período  -> reagendado (sem notificação)
+ *  - mudou só o colaborador              -> só atualiza (sem notificação)
+ *  - jobId sumiu e a data era FUTURA     -> removido (notifica)
  *  - jobId sumiu e a data era hoje/passado -> concluído (sem notificação)
  */
 export async function POST(req: NextRequest) {
@@ -37,7 +34,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ erro: "JSON inválido" }, { status: 400 });
   }
 
-  const conta = (req.nextUrl.searchParams.get("conta") || corpo.conta || "principal").trim();
+  const conta = (req.nextUrl.searchParams.get("conta") || corpo.conta || "").trim().toLowerCase();
+  if (!conta) return NextResponse.json({ erro: "informe ?conta=" }, { status: 400 });
   const visits = (corpo?.data?.visits ?? corpo?.visits) as VisitaIguana[] | undefined;
   if (corpo.success === false || !Array.isArray(visits)) {
     return NextResponse.json({ erro: "A resposta não tem data.visits — token vencido?" }, { status: 400 });
@@ -50,21 +48,16 @@ export async function POST(req: NextRequest) {
   // Converte (ignorando visitas já finalizadas) e remove jobIds repetidos
   const porJob = new Map<number, Linha>();
   for (const v of visits) {
-    if (v.finished || v.jobFinished) continue;
+    if (!v?.jobId || v.finished || v.jobFinished) continue;
     if (!porJob.has(v.jobId)) porJob.set(v.jobId, paraLinha(v, conta));
   }
   const linhas = [...porJob.values()];
   const ids = linhas.map((l) => l.job_id);
 
-  // O que já estava no banco
+  // O que já estava ativo no banco para essa conta
   const { data: ativos, error: e1 } = await db.from("visitas").select("*").eq("conta", conta).eq("status", "ativo");
   if (e1) return erro(e1);
   const antigos = new Map<number, Linha>((ativos ?? []).map((a) => [a.job_id, a]));
-  if (ids.length) {
-    const { data: conhecidos, error: e2 } = await db.from("visitas").select("*").in("job_id", ids);
-    if (e2) return erro(e2);
-    for (const c of conhecidos ?? []) antigos.set(c.job_id, c);
-  }
 
   // Proteção: a API devolveu lista vazia mas havia vários trabalhos futuros -> provável falha, não mexe
   const futurosAtivos = (ativos ?? []).filter((a) => a.data > hoje);
@@ -72,37 +65,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ignorado: true, motivo: "lista vazia suspeita" });
   }
 
-  const eventos: { employee_id: number; job_id: number; tipo: string; descricao: string }[] = [];
-  const removidosPorEmployee = new Map<number, { descricao: string; data: string }[]>();
-  const marcarRemovido = (a: Linha, motivo?: string) => {
-    if (!a.employee_id) return;
-    const descricao = descrever(a) + (motivo ? ` (${motivo})` : "");
-    eventos.push({ employee_id: a.employee_id, job_id: a.job_id, tipo: "removido", descricao });
-    const lista = removidosPorEmployee.get(a.employee_id) ?? [];
-    lista.push({ descricao, data: a.data });
-    removidosPorEmployee.set(a.employee_id, lista);
-  };
+  const eventos: { conta: string; job_id: number; tipo: string; descricao: string }[] = [];
+  const removidos: { descricao: string; data: string }[] = [];
 
-  let reagendados = 0;
   const upserts = linhas.map((l) => {
     const a = antigos.get(l.job_id);
     const extra: Record<string, unknown> = { status: "ativo", removido_em: null, atualizado_em: agora };
-    if (a && a.status === "ativo") {
-      if (a.employee_id && a.employee_id !== l.employee_id) {
-        marcarRemovido(a, "passou para outro montador");
-      } else if (a.data !== l.data || a.periodo !== l.periodo) {
-        reagendados++;
-        extra.data_anterior = a.data;
-        extra.reagendado_em = agora;
-        if (l.employee_id) {
-          eventos.push({
-            employee_id: l.employee_id,
-            job_id: l.job_id,
-            tipo: "reagendado",
-            descricao: `${descrever(l)} (antes: ${diaSemana(a.data)} ${dataCurta(a.data)})`,
-          });
-        }
-      }
+    if (a && (a.data !== l.data || a.periodo !== l.periodo)) {
+      extra.data_anterior = a.data;
+      extra.reagendado_em = agora;
+      eventos.push({
+        conta,
+        job_id: l.job_id,
+        tipo: "reagendado",
+        descricao: `${descrever(l)} (antes: ${diaSemana(a.data)} ${dataCurta(a.data)})`,
+      });
     }
     return { ...l, ...extra };
   });
@@ -115,11 +92,12 @@ export async function POST(req: NextRequest) {
   // O que sumiu da lista
   const presentes = new Set(ids);
   let concluidos = 0;
-  const sumiram = (ativos ?? []).filter((a) => !presentes.has(a.job_id));
-  for (const a of sumiram) {
+  for (const a of (ativos ?? []).filter((x) => !presentes.has(x.job_id))) {
     const futuro = a.data > hoje;
     if (futuro) {
-      marcarRemovido(a);
+      const descricao = descrever(a);
+      removidos.push({ descricao, data: a.data });
+      eventos.push({ conta, job_id: a.job_id, tipo: "removido", descricao });
     } else {
       concluidos++;
     }
@@ -135,31 +113,26 @@ export async function POST(req: NextRequest) {
     if (error) return erro(error);
   }
 
-  // Notificações de trabalhos removidos
+  // Notificação dos removidos
   let notificacoes = 0;
-  if (removidosPorEmployee.size) {
-    const usuarios = await usuariosPorEmployee([...removidosPorEmployee.keys()]);
-    for (const [employeeId, lista] of removidosPorEmployee) {
-      const userIds = usuarios.get(employeeId) ?? [];
-      if (!userIds.length) continue;
-      const aviso =
-        lista.length === 1
-          ? { title: "⚠️ Trabalho saiu da sua agenda", body: lista[0].descricao, url: `/dia/${lista[0].data}` }
-          : {
-              title: `⚠️ ${lista.length} trabalhos saíram da sua agenda`,
-              body: lista.map((x) => "• " + x.descricao).join("\n"),
-              url: "/",
-            };
-      const r = await enviarPush(userIds, { ...aviso, tag: `removido-${Date.now()}` });
-      notificacoes += r.enviados;
-    }
+  if (removidos.length) {
+    const userIds = await usuariosDaConta(conta);
+    const aviso =
+      removidos.length === 1
+        ? { title: "⚠️ Trabalho saiu da sua agenda", body: removidos[0].descricao, url: `/dia/${removidos[0].data}` }
+        : {
+            title: `⚠️ ${removidos.length} trabalhos saíram da sua agenda`,
+            body: removidos.map((x) => "• " + x.descricao).join("\n"),
+            url: "/",
+          };
+    notificacoes = (await enviarPush(userIds, { ...aviso, tag: `removido-${Date.now()}` })).enviados;
   }
 
   return NextResponse.json({
     conta,
     recebidos: linhas.length,
-    reagendados,
-    removidos: eventos.filter((e) => e.tipo === "removido").length,
+    reagendados: eventos.filter((e) => e.tipo === "reagendado").length,
+    removidos: removidos.length,
     concluidos,
     notificacoes,
   });

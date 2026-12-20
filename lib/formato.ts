@@ -23,6 +23,7 @@ export type Visita = {
   movel: string | null;
   endereco: string | null;
   codigo: string | null;
+  employee_nome: string | null;
   lat: number | null;
   lng: number | null;
   valor_centavos: number | null;
@@ -51,6 +52,15 @@ export const diaSemana = (iso: string, longo = false) =>
   (longo ? SEMANA_LONGA : SEMANA)[new Date(iso + "T12:00:00Z").getUTCDay()];
 
 export const dataCurta = (iso: string) => iso.slice(8, 10) + "/" + iso.slice(5, 7);
+
+/** Máximo de trabalhos por dia para cada profissional */
+export const LIMITE_POR_DIA = 6;
+
+/** "elias ferreira da silva " -> "Elias" */
+export const primeiroNome = (n: string | null) => {
+  const p = (n ?? "").trim().split(/\s+/)[0] ?? "";
+  return p ? p[0].toUpperCase() + p.slice(1).toLowerCase() : "?";
+};
 
 export const ehManha = (v: { periodo: string; hora_inicio: number | null }) =>
   v.periodo === "MORNING" || (v.periodo !== "AFTERNOON" && (v.hora_inicio ?? 0) < 12);

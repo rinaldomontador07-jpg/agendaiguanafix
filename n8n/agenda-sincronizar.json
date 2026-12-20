@@ -16,16 +16,29 @@
       "typeVersion": 1.3,
       "position": [
         0,
-        0
+        100
       ],
-      "id": "a1",
+      "id": "gatilho",
       "name": "A cada 2 minutos"
     },
     {
       "parameters": {
-        "url": "COLE_AQUI_A_URL_DA_AGENDA",
+        "url": "https://proapp.iguanafix.com/prod/v1/company/visits/scheduled",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "startDate",
+              "value": "={{ $now.setZone(\"America/Sao_Paulo\").startOf(\"day\").toUTC().toISO() }}"
+            },
+            {
+              "name": "pageSize",
+              "value": "50"
+            }
+          ]
+        },
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -71,22 +84,53 @@
             }
           ]
         },
-        "options": {}
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "pageNumber",
+                    "value": "={{ $pageCount }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ (($response.body.data || {}).visits || []).length < 50 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 40,
+              "requestInterval": 300
+            }
+          }
+        }
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        220,
+        240,
         0
       ],
-      "id": "a2",
-      "name": "Buscar agenda IguanaFix",
+      "id": "agenda-rinaldo",
+      "name": "Agenda Rinaldo",
       "credentials": {
         "httpHeaderAuth": {
           "id": "mE0Eiano9StnK5i6",
           "name": "Header Auth account"
         }
       }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Junta todas as páginas da agenda em uma lista só\nconst visits = [];\nfor (const item of $input.all()) {\n  const b = item.json;\n  if (!b || b.success === false || !b.data || !Array.isArray(b.data.visits)) {\n    throw new Error(\"Resposta inesperada da agenda (token vencido?): \" + JSON.stringify(b).slice(0, 300));\n  }\n  visits.push(...b.data.visits);\n}\nreturn [{ json: { success: true, data: { visits } } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "id": "juntar-rinaldo",
+      "name": "Juntar páginas Rinaldo"
     },
     {
       "parameters": {
@@ -109,11 +153,146 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
       "position": [
-        440,
+        720,
         0
       ],
-      "id": "a3",
-      "name": "Enviar para o app"
+      "id": "enviar-rinaldo",
+      "name": "Enviar Rinaldo"
+    },
+    {
+      "parameters": {
+        "url": "https://proapp.iguanafix.com/prod/v1/company/visits/scheduled",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "startDate",
+              "value": "={{ $now.setZone(\"America/Sao_Paulo\").startOf(\"day\").toUTC().toISO() }}"
+            },
+            {
+              "name": "pageSize",
+              "value": "50"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            },
+            {
+              "name": "user-agent",
+              "value": "IguanaFix/369 CFNetwork/3896.100.1.2.1 Darwin/27.0.0"
+            },
+            {
+              "name": "x-app-build",
+              "value": "369"
+            },
+            {
+              "name": "x-app-version",
+              "value": "4.6.0"
+            },
+            {
+              "name": "x-brand",
+              "value": "Apple"
+            },
+            {
+              "name": "x-device-id",
+              "value": "5353C7A9-DB5D-4A74-9114-580A65AAD644"
+            },
+            {
+              "name": "x-device-timezone",
+              "value": "America/Sao_Paulo"
+            },
+            {
+              "name": "x-model",
+              "value": "iPhone 14"
+            },
+            {
+              "name": "x-system-name",
+              "value": "iOS"
+            },
+            {
+              "name": "x-system-version",
+              "value": "27.0.1"
+            }
+          ]
+        },
+        "options": {
+          "pagination": {
+            "pagination": {
+              "parameters": {
+                "parameters": [
+                  {
+                    "name": "pageNumber",
+                    "value": "={{ $pageCount }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ (($response.body.data || {}).visits || []).length < 50 }}",
+              "limitPagesFetched": true,
+              "maxRequests": 40,
+              "requestInterval": 300
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        240,
+        220
+      ],
+      "id": "agenda-lucas",
+      "name": "Agenda Lucas",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Junta todas as páginas da agenda em uma lista só\nconst visits = [];\nfor (const item of $input.all()) {\n  const b = item.json;\n  if (!b || b.success === false || !b.data || !Array.isArray(b.data.visits)) {\n    throw new Error(\"Resposta inesperada da agenda (token vencido?): \" + JSON.stringify(b).slice(0, 300));\n  }\n  visits.push(...b.data.visits);\n}\nreturn [{ json: { success: true, data: { visits } } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        220
+      ],
+      "id": "juntar-lucas",
+      "name": "Juntar páginas Lucas",
+      "disabled": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://SEU-APP.vercel.app/api/sync?conta=lucas",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-sync-secret",
+              "value": "COLE_AQUI_O_SYNC_SECRET"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        720,
+        220
+      ],
+      "id": "enviar-lucas",
+      "name": "Enviar Lucas",
+      "disabled": true
     }
   ],
   "pinData": {},
@@ -122,18 +301,56 @@
       "main": [
         [
           {
-            "node": "Buscar agenda IguanaFix",
+            "node": "Agenda Rinaldo",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Agenda Lucas",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Buscar agenda IguanaFix": {
+    "Agenda Rinaldo": {
       "main": [
         [
           {
-            "node": "Enviar para o app",
+            "node": "Juntar páginas Rinaldo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntar páginas Rinaldo": {
+      "main": [
+        [
+          {
+            "node": "Enviar Rinaldo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agenda Lucas": {
+      "main": [
+        [
+          {
+            "node": "Juntar páginas Lucas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntar páginas Lucas": {
+      "main": [
+        [
+          {
+            "node": "Enviar Lucas",
             "type": "main",
             "index": 0
           }
