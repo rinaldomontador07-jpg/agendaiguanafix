@@ -6,7 +6,7 @@ import ComLogin, { type Perfil } from "@/components/ComLogin";
 import Notificacoes from "@/components/Notificacoes";
 import { supabase } from "@/lib/supabase";
 import { useDados } from "@/lib/useDados";
-import { corDificuldade, dataCurta, diaSemana, ehManha, hojeSP, reais, somarDias, type Visita } from "@/lib/formato";
+import { agruparPorEndereco, corDificuldade, dataCurta, diaSemana, ehManha, hojeSP, reais, somarDias, type Visita } from "@/lib/formato";
 
 const DIAS_MINIMOS = 14;
 
@@ -107,14 +107,25 @@ function Agenda({ perfil }: { perfil: Perfil }) {
 }
 
 function Periodo({ rotulo, lista, total }: { rotulo: string; lista: Visita[]; total: number }) {
+  const grupos = agruparPorEndereco(lista);
+  const paradas = grupos.length < lista.length ? ` · ${grupos.length} parada${grupos.length === 1 ? "" : "s"}` : "";
   return (
     <div className="periodo">
       <div className="rot">{rotulo}</div>
       <div className="qtd">{lista.length === 0 ? "Livre" : `${lista.length} trabalho${lista.length > 1 ? "s" : ""}`}</div>
-      {lista.length > 0 && <div className="val">{reais(total)}</div>}
+      {lista.length > 0 && (
+        <div className="val">
+          {reais(total)}
+          {paradas}
+        </div>
+      )}
       <div className="bolinhas">
-        {lista.map((v) => (
-          <span key={v.job_id} className="bolinha" style={{ background: corDificuldade(v.dificuldade) }} />
+        {grupos.map((g) => (
+          <span key={g[0].job_id} className={g.length > 1 ? "grupo" : "solo"}>
+            {g.map((v) => (
+              <span key={v.job_id} className="bolinha" style={{ background: corDificuldade(v.dificuldade) }} />
+            ))}
+          </span>
         ))}
       </div>
     </div>

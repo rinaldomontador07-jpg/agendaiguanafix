@@ -8,6 +8,7 @@ import { useDados } from "@/lib/useDados";
 import {
   DIFICULDADES,
   LIMITE_POR_DIA,
+  agruparPorEndereco,
   primeiroNome,
   corDificuldade,
   dataCurta,
@@ -57,17 +58,37 @@ function Dia({ data }: { data: string }) {
     porColaborador.set(n, (porColaborador.get(n) ?? 0) + 1);
   }
 
-  const secao = (titulo: string, lista: VisitaDia[]) => (
-    <>
-      <div className="secao">
-        <span>{titulo}</span>
-        <span>{lista.length ? reais(lista.reduce((s, v) => s + (v.valor_centavos ?? 0), 0)) : "livre"}</span>
-      </div>
-      {lista.map((v) => (
-        <Trabalho key={v.job_id} v={v} onDificuldade={(d) => mudarDificuldade(v, d)} />
-      ))}
-    </>
-  );
+  const secao = (titulo: string, lista: VisitaDia[]) => {
+    const grupos = agruparPorEndereco(lista);
+    return (
+      <>
+        <div className="secao">
+          <span>
+            {titulo}
+            {lista.length > 0 && ` · ${grupos.length} parada${grupos.length === 1 ? "" : "s"}`}
+          </span>
+          <span>{lista.length ? reais(lista.reduce((s, v) => s + (v.valor_centavos ?? 0), 0)) : "livre"}</span>
+        </div>
+        {grupos.map((g) => {
+          const cartoes = g.map((v) => (
+            <Trabalho key={v.job_id} v={v} onDificuldade={(d) => mudarDificuldade(v, d)} />
+          ));
+          if (g.length === 1) return cartoes;
+          return (
+            <div key={g[0].job_id} className="mesmo-end">
+              <div className="mesmo-end-cab">
+                <span>📍 {g[0].endereco?.split(",").slice(0, 2).join(",")}</span>
+                <span>
+                  {g.length} serviços · {reais(g.reduce((s, v) => s + (v.valor_centavos ?? 0), 0))}
+                </span>
+              </div>
+              {cartoes}
+            </div>
+          );
+        })}
+      </>
+    );
+  };
 
   return (
     <>

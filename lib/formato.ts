@@ -67,3 +67,16 @@ export const ehManha = (v: { periodo: string; hora_inicio: number | null }) =>
 
 export const horario = (v: { hora_inicio: number | null; hora_fim: number | null }) =>
   v.hora_inicio != null && v.hora_fim != null ? `${v.hora_inicio}h–${v.hora_fim}h` : "";
+
+/**
+ * Agrupa trabalhos do MESMO endereço (rua + número; o complemento/apartamento não conta).
+ * Mantém a ordem da lista: cada grupo aparece onde está o seu primeiro trabalho.
+ */
+export function agruparPorEndereco<T extends { job_id: number; endereco: string | null }>(lista: T[]): T[][] {
+  const grupos = new Map<string, T[]>();
+  for (const v of lista) {
+    const chave = v.endereco?.toLowerCase().replace(/\s+/g, " ").trim() || `sem-endereco-${v.job_id}`;
+    grupos.set(chave, [...(grupos.get(chave) ?? []), v]);
+  }
+  return [...grupos.values()];
+}
