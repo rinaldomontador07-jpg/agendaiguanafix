@@ -39,9 +39,11 @@ function Agenda({ perfil }: { perfil: Perfil }) {
   // Agrupa por dia; mostra pelo menos 14 dias seguidos (inclusive os vazios)
   const porDia = new Map<string, Visita[]>();
   for (const v of dados?.visitas ?? []) porDia.set(v.data, [...(porDia.get(v.data) ?? []), v]);
-  const ultimo = [...porDia.keys()].sort().at(-1) ?? hoje;
+  // Próximos 14 dias sempre aparecem (mesmo livres); depois disso, só os dias que têm trabalho
   const dias: string[] = [];
-  for (let d = hoje; d <= ultimo || dias.length < DIAS_MINIMOS; d = somarDias(d, 1)) dias.push(d);
+  for (let i = 0; i < DIAS_MINIMOS; i++) dias.push(somarDias(hoje, i));
+  const limite = dias[dias.length - 1];
+  for (const d of [...porDia.keys()].sort()) if (d > limite) dias.push(d);
 
   const sair = async () => {
     await supabase().auth.signOut();
