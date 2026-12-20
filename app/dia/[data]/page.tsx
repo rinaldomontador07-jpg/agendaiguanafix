@@ -1,0 +1,140 @@
+"use client";
+
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import ComLogin from "@/components/ComLogin";
+import { supabase } from "@/lib/supabase";
+import { useDados } from "@/lib/useDados";
+import {
+  DIFICULDADES,
+  corDificuldade,
+  dataCurta,
+  diaSemana,
+  ehManha,
+  horario,
+  reais,
+  type Dificuldade,
+  type Visita,
+} from "@/lib/formato";
+
+type VisitaDia = Visita & { status: string };
+
+export default function PaginaDia() {
+  const { data } = useParams<{ data: string }>();
+  return <ComLogin>{() => <Dia data={data} />}</ComLogin>;
+}
+
+function Dia({ data }: { data: string }) {
+  const { dados, erro, setDados } = useDados(async () => {
+    const { data: v, error } = await supabase()
+      .from("visitas")
+      .select("*")
+      .eq("data", data)
+      .in("status", ["ativo", "removido"])
+      .order("hora_inicio");
+    if (error) throw error;
+    return v as VisitaDia[];
+  }, [data]);
+
+  async function mudarDificuldade(v: VisitaDia, d: Dificuldade) {
+    const nova = v.dificuldade === d ? null : d; // tocar de novo desmarca
+    setDados((lista) => lista?.map((x) => (x.job_id === v.job_id ? { ...x, dificuldade: nova } : x)) ?? null);
+    const { error } = await supabase().from("visitas").update({ dificuldade: nova }).eq("job_id", v.job_id);
+    if (error) {
+      alert("Não salvou: " + error.message);
+      setDados((lista) => lista?.map((x) => (x.job_id === v.job_id ? { ...x, dificuldade: v.dificuldade } : x)) ?? null);
+    }
+  }
+
+  const ativos = (dados ?? []).filter((v) => v.status === "ativo");
+  const removidos = (dados ?? []).filter((v) => v.status === "removido");
+  const total = ativos.reduce((s, v) => s + (v.valor_centavos ?? 0), 0);
+
+  const secao = (titulo: string, lista: VisitaDia[]) => (
+    <>
+      <div className="secao">
+        <span>{titulo}</span>
+        <span>{lista.length ? reais(lista.reduce((s, v) => s + (v.valor_centavos ?? 0), 0)) : "livre"}</span>
+      </div>
+      {lista.map((v) => (
+        <Trabalho key={v.job_id} v={v} onDificuldade={(d) => mudarDificuldade(v, d)} />
+      ))}
+    </>
+  );
+
+  return (
+    <>
+      <header className="topo">
+        <Link href="/" className="voltar" aria-label="Voltar">‹</Link>
+        <h1>
+          {diaSemana(data, true)} · {dataCurta(data)}
+          <span className="sub">
+            {ativos.length} trabalho{ativos.length === 1 ? "" : "s"} · {reais(total)}
+          </span>
+        </h1>
+      </header>
+      <main>
+        {erro && <div className="erro">Erro ao carregar: {erro}</div>}
+        {!dados && !erro && <div className="vazio-msg">Carregando…</div>}
+        {dados && (
+          <>
+            {secao("Manhã", ativos.filter(ehManha))}
+            {secao("Tarde", ativos.filter((v) => !ehManha(v)))}
+            {removidos.length > 0 && (
+              <>
+                <div className="secao"><span>Saíram da agenda</span></div>
+                {removidos.map((v) => (
+                  <Trabalho key={v.job_id} v={v} />
+                ))}
+              </>
+            )}
+          </>
+        )}
+      </main>
+    </>
+  );
+}
+
+function Trabalho({ v, onDificuldade }: { v: VisitaDia; onDificuldade?: (d: Dificuldade) => void }) {
+  const mapa = v.lat && v.lng ? `https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lng}` : null;
+  return (
+    <div className={`cartao trab${v.status === "removido" ? " removido" : ""}`} style={{ borderLeftColor: corDificuldade(v.dificuldade) }}>
+      <h3>{v.movel ?? "Trabalho"}</h3>
+      <div className="linha">
+        <span>
+          📍 <span className="bairro">{v.bairro}</span>
+        </span>
+        <span className="valor">{reais(v.valor_centavos)}</span>
+      </div>
+      <div className="det">
+        🕐 {horario(v)} · {v.codigo}
+        {mapa && (
+          <>
+            {" · "}
+            <a href={mapa} target="_blank" rel="noreferrer">mapa</a>
+          </>
+        )}
+      </div>
+      {v.data_anterior && v.data_anterior !== v.data && (
+        <div className="reag">Reagendado (antes {dataCurta(v.data_anterior)})</div>
+      )}
+      {onDificuldade && (
+        <div className="difs">
+          {DIFICULDADES.map((d) => {
+            const sel = v.dificuldade === d.valor;
+            return (
+              <button
+                key={d.valor}
+                className={`dif${sel ? " sel" : ""}`}
+                style={sel ? { background: d.cor, borderColor: d.cor } : { borderColor: d.cor + "66" }}
+                onClick={() => onDificuldade(d.valor)}
+              >
+                {d.rotulo}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

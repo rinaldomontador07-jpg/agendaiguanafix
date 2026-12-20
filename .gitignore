@@ -1,0 +1,11 @@
+node_modules/
+.next/
+out/
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+
+# workflow antigo (tem IDs de chat/dispositivo)
+n8n/monitorar*

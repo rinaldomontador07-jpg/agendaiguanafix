@@ -1,0 +1,150 @@
+{
+  "name": "agenda iguanafix - sincronizar",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a1",
+      "name": "A cada 2 minutos"
+    },
+    {
+      "parameters": {
+        "url": "COLE_AQUI_A_URL_DA_AGENDA",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            },
+            {
+              "name": "user-agent",
+              "value": "IguanaFix/369 CFNetwork/3896.100.1.2.1 Darwin/27.0.0"
+            },
+            {
+              "name": "x-app-build",
+              "value": "369"
+            },
+            {
+              "name": "x-app-version",
+              "value": "4.6.0"
+            },
+            {
+              "name": "x-brand",
+              "value": "Apple"
+            },
+            {
+              "name": "x-device-id",
+              "value": "5353C7A9-DB5D-4A74-9114-580A65AAD644"
+            },
+            {
+              "name": "x-device-timezone",
+              "value": "America/Sao_Paulo"
+            },
+            {
+              "name": "x-model",
+              "value": "iPhone 14"
+            },
+            {
+              "name": "x-system-name",
+              "value": "iOS"
+            },
+            {
+              "name": "x-system-version",
+              "value": "27.0.1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        220,
+        0
+      ],
+      "id": "a2",
+      "name": "Buscar agenda IguanaFix",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "mE0Eiano9StnK5i6",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://SEU-APP.vercel.app/api/sync?conta=rinaldo",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-sync-secret",
+              "value": "COLE_AQUI_O_SYNC_SECRET"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        440,
+        0
+      ],
+      "id": "a3",
+      "name": "Enviar para o app"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "A cada 2 minutos": {
+      "main": [
+        [
+          {
+            "node": "Buscar agenda IguanaFix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar agenda IguanaFix": {
+      "main": [
+        [
+          {
+            "node": "Enviar para o app",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  }
+}
