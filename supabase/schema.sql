@@ -102,3 +102,12 @@ create table public.push_inscricoes (
 alter table public.push_inscricoes enable row level security;
 create policy "gerenciar proprias inscricoes" on public.push_inscricoes
   for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- ---------- Permissões (projetos novos do Supabase não liberam tabelas sozinhos) ----------
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+
+grant select on public.perfis, public.visitas, public.eventos to authenticated;
+grant update (dificuldade) on public.visitas to authenticated;
+grant select, insert, update, delete on public.push_inscricoes to authenticated;
