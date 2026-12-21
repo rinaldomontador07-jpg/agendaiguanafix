@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ComLogin, { type Perfil } from "@/components/ComLogin";
+import Avisos, { type Aviso } from "@/components/Avisos";
 import Notificacoes from "@/components/Notificacoes";
 import { supabase } from "@/lib/supabase";
 import { useDados } from "@/lib/useDados";
@@ -14,26 +15,25 @@ export default function Inicio() {
   return <ComLogin>{(perfil) => <Agenda perfil={perfil} />}</ComLogin>;
 }
 
-type Evento = { id: number; tipo: string; descricao: string; criado_em: string };
-
 function Agenda({ perfil }: { perfil: Perfil }) {
   const router = useRouter();
   const hoje = hojeSP();
 
-  const { dados, erro } = useDados(async () => {
+  const { dados, erro, recarregar } = useDados(async () => {
     const db = supabase();
     const [v, e] = await Promise.all([
       db.from("visitas").select("*").eq("status", "ativo").gte("data", hoje).order("data").order("hora_inicio"),
       db
         .from("eventos")
-        .select("id, tipo, descricao, criado_em")
+        .select("id, job_id, descricao, criado_em, visto_em")
         .eq("tipo", "removido")
-        .gte("criado_em", new Date(Date.now() - 3 * 86400_000).toISOString())
+        .is("excluido_em", null)
+        .gte("criado_em", new Date(Date.now() - 14 * 86400_000).toISOString())
         .order("criado_em", { ascending: false }),
     ]);
     if (v.error) throw v.error;
     if (e.error) throw e.error;
-    return { visitas: v.data as Visita[], removidos: e.data as Evento[] };
+    return { visitas: v.data as Visita[], removidos: e.data as Aviso[] };
   }, [hoje]);
 
   // Agrupa por dia; mostra pelo menos 14 dias seguidos (inclusive os vazios)
@@ -62,16 +62,7 @@ function Agenda({ perfil }: { perfil: Perfil }) {
       <main>
         <Notificacoes />
 
-        {!!dados?.removidos.length && (
-          <div className="aviso">
-            <strong>⚠️ Saíram da sua agenda (últimos 3 dias)</strong>
-            <ul>
-              {dados.removidos.map((r) => (
-                <li key={r.id}>{r.descricao}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {dados && <Avisos avisos={dados.removidos} aoMudar={recarregar} />}
 
         {erro && <div className="erro">Erro ao carregar: {erro}</div>}
         {!dados && !erro && <div className="vazio-msg">Carregando…</div>}

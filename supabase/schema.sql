@@ -80,7 +80,9 @@ create table public.eventos (
   job_id     bigint not null,
   tipo       text   not null check (tipo in ('removido', 'reagendado')),
   descricao  text   not null,
-  criado_em  timestamptz not null default now()
+  criado_em  timestamptz not null default now(),
+  visto_em   timestamptz,           -- quando o aviso foi visto no app
+  excluido_em timestamptz           -- quando o usuário apagou o aviso
 );
 
 create index eventos_conta on public.eventos (conta, criado_em desc);
@@ -89,6 +91,8 @@ alter table public.eventos enable row level security;
 create policy "ver eventos da minha conta" on public.eventos
   for select using (conta = public.minha_conta());
 revoke insert, update, delete on public.eventos from anon, authenticated;
+create policy "marcar eventos da minha conta" on public.eventos
+  for update using (conta = public.minha_conta()) with check (conta = public.minha_conta());
 
 -- ---------- Inscrições de notificação push (uma por celular) ----------
 create table public.push_inscricoes (
@@ -109,5 +113,6 @@ grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 
 grant select on public.perfis, public.visitas, public.eventos to authenticated;
+grant update (visto_em, excluido_em) on public.eventos to authenticated;
 grant update (dificuldade) on public.visitas to authenticated;
 grant select, insert, update, delete on public.push_inscricoes to authenticated;

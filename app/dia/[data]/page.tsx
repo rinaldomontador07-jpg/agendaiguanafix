@@ -29,14 +29,27 @@ export default function PaginaDia() {
 
 function Dia({ data }: { data: string }) {
   const { dados, erro, setDados } = useDados(async () => {
-    const { data: v, error } = await supabase()
+    const db = supabase();
+    const { data: v, error } = await db
       .from("visitas")
       .select("*")
       .eq("data", data)
       .in("status", ["ativo", "removido"])
       .order("hora_inicio");
     if (error) throw error;
-    return v as VisitaDia[];
+    const lista = v as VisitaDia[];
+    // Removidos só aparecem enquanto o aviso não foi apagado
+    const idsRemovidos = lista.filter((x) => x.status === "removido").map((x) => x.job_id);
+    if (idsRemovidos.length === 0) return lista;
+    const { data: ev, error: e2 } = await db
+      .from("eventos")
+      .select("id, job_id, visto_em")
+      .eq("tipo", "removido")
+      .is("excluido_em", null)
+      .in("job_id", idsRemovidos);
+    if (e2) throw e2;
+    const vivos = new Set((ev ?? []).map((x) => x.job_id as number));
+    return lista.filter((x) => x.status !== "removido" || vivos.has(x.job_id));
   }, [data]);
 
   async function mudarDificuldade(v: VisitaDia, d: Dificuldade) {
@@ -46,6 +59,20 @@ function Dia({ data }: { data: string }) {
     if (error) {
       alert("Não salvou: " + error.message);
       setDados((lista) => lista?.map((x) => (x.job_id === v.job_id ? { ...x, dificuldade: v.dificuldade } : x)) ?? null);
+    }
+  }
+
+  async function apagarRemovido(v: VisitaDia) {
+    setDados((lista) => lista?.filter((x) => x.job_id !== v.job_id) ?? null);
+    const { error } = await supabase()
+      .from("eventos")
+      .update({ excluido_em: new Date().toISOString() })
+      .eq("tipo", "removido")
+      .eq("job_id", v.job_id)
+      .is("excluido_em", null);
+    if (error) {
+      alert("Não consegui apagar: " + error.message);
+      setDados((lista) => (lista ? [...lista, v] : [v]));
     }
   }
 
@@ -121,7 +148,7 @@ function Dia({ data }: { data: string }) {
               <>
                 <div className="secao"><span>Saíram da agenda</span></div>
                 {removidos.map((v) => (
-                  <Trabalho key={v.job_id} v={v} />
+                  <Trabalho key={v.job_id} v={v} onApagar={() => apagarRemovido(v)} />
                 ))}
               </>
             )}
@@ -132,10 +159,23 @@ function Dia({ data }: { data: string }) {
   );
 }
 
-function Trabalho({ v, onDificuldade }: { v: VisitaDia; onDificuldade?: (d: Dificuldade) => void }) {
+function Trabalho({
+  v,
+  onDificuldade,
+  onApagar,
+}: {
+  v: VisitaDia;
+  onDificuldade?: (d: Dificuldade) => void;
+  onApagar?: () => void;
+}) {
   const mapa = v.lat && v.lng ? `https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lng}` : null;
   return (
     <div className={`cartao trab${v.status === "removido" ? " removido" : ""}`} style={{ borderLeftColor: corDificuldade(v.dificuldade) }}>
+      {onApagar && (
+        <button className="aviso-x apagar-cartao" aria-label="Apagar aviso" onClick={onApagar}>
+          ✕
+        </button>
+      )}
       <h3>{v.movel ?? "Trabalho"}</h3>
       <div className="linha">
         <span>
