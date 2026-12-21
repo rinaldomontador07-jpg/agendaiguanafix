@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import ComLogin, { type Perfil } from "@/components/ComLogin";
 import Avisos, { type Aviso } from "@/components/Avisos";
 import Notificacoes from "@/components/Notificacoes";
+import TrocaAgenda from "@/components/TrocaAgenda";
 import { supabase } from "@/lib/supabase";
 import { useDados } from "@/lib/useDados";
 import { agruparPorEndereco, corDificuldade, dataCurta, diaSemana, ehManha, hojeSP, reais, somarDias, type Visita } from "@/lib/formato";
@@ -18,14 +19,18 @@ export default function Inicio() {
 function Agenda({ perfil }: { perfil: Perfil }) {
   const router = useRouter();
   const hoje = hojeSP();
+  const conta = perfil.contaAtiva;
+  const minha = conta === perfil.conta;
+  const rotulo = perfil.contas.find((c) => c.conta === conta)?.rotulo ?? "Minha agenda";
 
   const { dados, erro, recarregar } = useDados(async () => {
     const db = supabase();
     const [v, e] = await Promise.all([
-      db.from("visitas").select("*").eq("status", "ativo").gte("data", hoje).order("data").order("hora_inicio"),
+      db.from("visitas").select("*").eq("conta", conta).eq("status", "ativo").gte("data", hoje).order("data").order("hora_inicio"),
       db
         .from("eventos")
         .select("id, job_id, descricao, criado_em, visto_em")
+        .eq("conta", conta)
         .eq("tipo", "removido")
         .is("excluido_em", null)
         .gte("criado_em", new Date(Date.now() - 14 * 86400_000).toISOString())
@@ -34,7 +39,7 @@ function Agenda({ perfil }: { perfil: Perfil }) {
     if (v.error) throw v.error;
     if (e.error) throw e.error;
     return { visitas: v.data as Visita[], removidos: e.data as Aviso[] };
-  }, [hoje]);
+  }, [hoje, conta]);
 
   // Agrupa por dia; mostra pelo menos 14 dias seguidos (inclusive os vazios)
   const porDia = new Map<string, Visita[]>();
@@ -54,12 +59,14 @@ function Agenda({ perfil }: { perfil: Perfil }) {
     <>
       <header className="topo">
         <h1>
-          Minha agenda
-          <span className="sub">{perfil.nome}</span>
+          {rotulo}
+          <span className="sub">{minha ? perfil.nome : `vendo como ${perfil.nome}`}</span>
         </h1>
         <button className="acao" onClick={sair}>Sair</button>
       </header>
       <main>
+        <TrocaAgenda perfil={perfil} />
+
         <Link href="/retirados" className="cartao link-lista">
           <span>🗂 Todos os serviços retirados</span>
           <span>›</span>
@@ -67,7 +74,7 @@ function Agenda({ perfil }: { perfil: Perfil }) {
 
         <Notificacoes />
 
-        {dados && <Avisos avisos={dados.removidos} aoMudar={recarregar} />}
+        {dados && <Avisos avisos={dados.removidos} aoMudar={recarregar} marcarVisto={minha} />}
 
         {erro && <div className="erro">Erro ao carregar: {erro}</div>}
         {!dados && !erro && <div className="vazio-msg">Carregando…</div>}

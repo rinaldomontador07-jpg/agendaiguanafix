@@ -136,3 +136,10 @@ main { padding: 12px 12px calc(env(safe-area-inset-bottom) + 24px); max-width: 6
 .chip-dif { display: inline-block; font-size: 12px; font-weight: 600; color: #fff; border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
 .excluir { margin-top: 10px; width: 100%; background: #fff; border: 1.5px solid #fecaca; color: #991b1b; border-radius: 10px; padding: 7px; font-weight: 600; font-size: 14px; }
 .limpar-tudo { background: none; border: 0; color: var(--suave); text-decoration: underline; font-size: 13px; }
+
+/* ---- Trocar de agenda ---- */
+.troca { display: flex; gap: 6px; background: #e4e4e7; border-radius: 12px; padding: 4px; margin-bottom: 12px; }
+.troca button { flex: 1; border: 0; background: transparent; border-radius: 9px; padding: 9px 6px; font-weight: 600; font-size: 14.5px; color: var(--suave); }
+.troca button.sel { background: #fff; color: var(--marca-escura); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+html[data-outra="1"] .topo { background: #4338ca; }
+html[data-outra="1"] .troca button.sel { color: #3730a3; }

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import ComLogin from "@/components/ComLogin";
+import ComLogin, { type Perfil } from "@/components/ComLogin";
+import TrocaAgenda from "@/components/TrocaAgenda";
 import { supabase } from "@/lib/supabase";
 import { useDados } from "@/lib/useDados";
 import {
@@ -39,21 +40,22 @@ const dataHora = (iso: string | null) =>
     : "—";
 
 export default function PaginaRetirados() {
-  return <ComLogin>{() => <Retirados />}</ComLogin>;
+  return <ComLogin>{(perfil) => <Retirados perfil={perfil} />}</ComLogin>;
 }
 
-function Retirados() {
+function Retirados({ perfil }: { perfil: Perfil }) {
   const { dados, erro, setDados, recarregar } = useDados(async () => {
     const { data, error } = await supabase()
       .from("visitas")
       .select("*")
+      .eq("conta", perfil.contaAtiva)
       .eq("status", "removido")
       .is("historico_excluido_em", null)
       .order("removido_em", { ascending: false })
       .limit(LIMITE);
     if (error) throw error;
     return data as Retirado[];
-  }, []);
+  }, [perfil.contaAtiva]);
 
   async function excluir(ids: number[], pergunta: string) {
     if (!confirm(pergunta)) return;
@@ -79,6 +81,7 @@ function Retirados() {
         </h1>
       </header>
       <main>
+        <TrocaAgenda perfil={perfil} />
         {erro && <div className="erro">Erro ao carregar: {erro}</div>}
         {!dados && !erro && <div className="vazio-msg">Carregando…</div>}
         {dados?.length === 0 && <div className="vazio-msg">Nenhum serviço retirado. 🎉</div>}

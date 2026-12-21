@@ -25,10 +25,13 @@ function quando(iso: string) {
 export default function Avisos({
   avisos,
   aoMudar,
+  marcarVisto = true,
 }: {
   avisos: Aviso[];
   /** Chamado depois de marcar como visto ou apagar, para recarregar a lista */
   aoMudar: () => void;
+  /** Falso ao olhar a agenda de outra pessoa: não marca os avisos dela como vistos */
+  marcarVisto?: boolean;
 }) {
   // Os que eram novos quando a tela abriu continuam "novos" até sair da tela (não pulam de lugar na sua frente)
   const novosNaSessao = useRef(new Set<number>());
@@ -44,7 +47,7 @@ export default function Avisos({
   // Marca como visto depois de 4 segundos com a tela aberta
   const idsParaMarcar = avisos.filter((a) => !a.visto_em).map((a) => a.id).join(",");
   useEffect(() => {
-    if (!idsParaMarcar) return;
+    if (!marcarVisto || !idsParaMarcar) return;
     const t = setTimeout(async () => {
       if (document.visibilityState !== "visible") return;
       await supabase()
@@ -53,7 +56,7 @@ export default function Avisos({
         .in("id", idsParaMarcar.split(",").map(Number));
     }, 4000);
     return () => clearTimeout(t);
-  }, [idsParaMarcar]);
+  }, [idsParaMarcar, marcarVisto]);
 
   async function apagar(ids: number[]) {
     setApagados((s) => new Set([...s, ...ids]));

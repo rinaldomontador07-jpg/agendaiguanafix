@@ -57,9 +57,15 @@ export async function enviarPush(userIds: string[], aviso: Aviso) {
   return { enviados };
 }
 
-/** Logins (user_id) que enxergam uma conta da IguanaFix */
-export async function usuariosDaConta(conta: string) {
-  const { data, error } = await supabaseAdmin().from("perfis").select("user_id").eq("conta", conta);
-  if (error) throw error;
-  return (data ?? []).map((p) => p.user_id as string);
+/** Quem recebe o aviso de uma conta: o dono (vê "sua agenda") e quem tem acesso à agenda dele */
+export async function destinatariosDaConta(conta: string) {
+  const db = supabaseAdmin();
+  const [donos, acessos] = await Promise.all([
+    db.from("perfis").select("user_id, nome").eq("conta", conta),
+    db.from("acessos").select("user_id").eq("conta", conta),
+  ]);
+  if (donos.error) throw donos.error;
+  const idsDonos = (donos.data ?? []).map((d) => d.user_id as string);
+  const outros = (acessos.data ?? []).map((a) => a.user_id as string).filter((id) => !idsDonos.includes(id));
+  return { donos: idsDonos, outros, nomeDono: (donos.data?.[0]?.nome as string | undefined) ?? conta };
 }

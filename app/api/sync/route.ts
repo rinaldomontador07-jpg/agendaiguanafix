@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { paraLinha, type VisitaIguana } from "@/lib/iguana";
-import { enviarPush, supabaseAdmin, usuariosDaConta } from "@/lib/servidor";
+import { enviarPush, supabaseAdmin, destinatariosDaConta } from "@/lib/servidor";
 import { dataCurta, diaSemana, ehManha, hojeSP, reais } from "@/lib/formato";
 
 export const dynamic = "force-dynamic";
@@ -121,16 +121,23 @@ export async function POST(req: NextRequest) {
   // Notificação dos removidos
   let notificacoes = 0;
   if (removidos.length) {
-    const userIds = await usuariosDaConta(conta);
-    const aviso =
+    const { donos, outros, nomeDono } = await destinatariosDaConta(conta);
+    const montar = (de: string) =>
       removidos.length === 1
-        ? { title: "⚠️ Trabalho saiu da sua agenda", body: removidos[0].descricao, url: `/dia/${removidos[0].data}` }
+        ? {
+            title: `⚠️ Trabalho saiu ${de}`,
+            body: removidos[0].descricao,
+            url: `/dia/${removidos[0].data}?conta=${conta}`,
+          }
         : {
-            title: `⚠️ ${removidos.length} trabalhos saíram da sua agenda`,
+            title: `⚠️ ${removidos.length} trabalhos saíram ${de}`,
             body: removidos.map((x) => "• " + x.descricao).join("\n"),
-            url: "/",
+            url: `/?conta=${conta}`,
           };
-    notificacoes = (await enviarPush(userIds, { ...aviso, tag: `removido-${Date.now()}` })).enviados;
+    const tag = `removido-${conta}-${Date.now()}`;
+    notificacoes =
+      (await enviarPush(donos, { ...montar("da sua agenda"), tag })).enviados +
+      (await enviarPush(outros, { ...montar(`da agenda do ${nomeDono}`), tag })).enviados;
   }
 
   return NextResponse.json({

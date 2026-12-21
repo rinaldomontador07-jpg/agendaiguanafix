@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import ComLogin from "@/components/ComLogin";
+import ComLogin, { type Perfil } from "@/components/ComLogin";
+import TrocaAgenda from "@/components/TrocaAgenda";
 import { supabase } from "@/lib/supabase";
 import { useDados } from "@/lib/useDados";
 import {
@@ -24,15 +25,16 @@ type VisitaDia = Visita & { status: string };
 
 export default function PaginaDia() {
   const { data } = useParams<{ data: string }>();
-  return <ComLogin>{() => <Dia data={data} />}</ComLogin>;
+  return <ComLogin>{(perfil) => <Dia data={data} perfil={perfil} />}</ComLogin>;
 }
 
-function Dia({ data }: { data: string }) {
+function Dia({ data, perfil }: { data: string; perfil: Perfil }) {
   const { dados, erro, setDados } = useDados(async () => {
     const db = supabase();
     const { data: v, error } = await db
       .from("visitas")
       .select("*")
+      .eq("conta", perfil.contaAtiva)
       .eq("data", data)
       .in("status", ["ativo", "removido"])
       .order("hora_inicio");
@@ -50,7 +52,7 @@ function Dia({ data }: { data: string }) {
     if (e2) throw e2;
     const vivos = new Set((ev ?? []).map((x) => x.job_id as number));
     return lista.filter((x) => x.status !== "removido" || vivos.has(x.job_id));
-  }, [data]);
+  }, [data, perfil.contaAtiva]);
 
   async function mudarDificuldade(v: VisitaDia, d: Dificuldade) {
     const nova = v.dificuldade === d ? null : d; // tocar de novo desmarca
@@ -129,6 +131,7 @@ function Dia({ data }: { data: string }) {
         </h1>
       </header>
       <main>
+        <TrocaAgenda perfil={perfil} />
         {erro && <div className="erro">Erro ao carregar: {erro}</div>}
         {!dados && !erro && <div className="vazio-msg">Carregando…</div>}
         {porColaborador.size > 0 && (
