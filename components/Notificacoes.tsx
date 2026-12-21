@@ -46,12 +46,24 @@ export default function Notificacoes() {
   }, []);
 
   async function ativar() {
-    setMsg("");
     try {
       // No iPhone o pedido de permissão precisa ser a primeira coisa após o toque
+      setMsg("Pedindo permissão…");
       const permissao = await Notification.requestPermission();
-      if (permissao !== "granted") return setEstado(permissao === "denied" ? "negado" : "desligado");
-      const reg = await navigator.serviceWorker.ready;
+      if (permissao === "denied") {
+        setMsg("");
+        return setEstado("negado");
+      }
+      if (permissao !== "granted") {
+        return setMsg("O pedido foi fechado sem permitir. Toque em “Ligar notificações” de novo e escolha Permitir.");
+      }
+      setMsg("Ativando…");
+      const reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<never>((_, rejeitar) =>
+          setTimeout(() => rejeitar(new Error("o app não ficou pronto. Feche e abra de novo e tente outra vez")), 10000),
+        ),
+      ]);
       const sub =
         (await reg.pushManager.getSubscription()) ??
         (await reg.pushManager.subscribe({
@@ -59,6 +71,7 @@ export default function Notificacoes() {
           applicationServerKey: chaveParaBytes(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!),
         }));
       await salvarInscricao(sub);
+      setMsg("");
       setEstado("ligado");
     } catch (e) {
       setMsg("Não consegui ativar: " + (e as Error).message);
@@ -95,7 +108,13 @@ export default function Notificacoes() {
         </>
       )}
       {estado === "sem-suporte" && <>Este navegador não aceita notificações. Use o Chrome (Android) ou instale o app (iPhone).</>}
-      {estado === "negado" && <>As notificações foram bloqueadas. Libere nas configurações do celular para este app.</>}
+      {estado === "negado" && (
+        <>
+          <strong>As notificações estão bloqueadas para este site</strong>
+          Android: toque no cadeado (ou nos ⋮) ao lado do endereço → <b>Permissões</b> → <b>Notificações</b> → <b>Permitir</b>. iPhone:
+          Ajustes → Notificações → Agenda → Permitir. Depois recarregue a página.
+        </>
+      )}
       {estado === "desligado" && (
         <>
           <strong>Receber aviso quando um trabalho sair da agenda?</strong>
