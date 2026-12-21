@@ -125,3 +125,14 @@ main { padding: 12px 12px calc(env(safe-area-inset-bottom) + 24px); max-width: 6
 .trab { position: relative; }
 .apagar-cartao { position: absolute; top: 6px; right: 6px; color: var(--suave); margin: 0; }
 .removido h3 { padding-right: 28px; }
+
+/* ---- Serviços retirados ---- */
+.link-lista { display: flex; justify-content: space-between; align-items: center; font-weight: 600; color: var(--marca-escura); }
+.ret h3 { padding-right: 30px; }
+.ret .info { font-size: 14px; margin-top: 6px; }
+.ret .info b { font-weight: 600; }
+.ret .desc { white-space: pre-wrap; font-size: 12.5px; color: var(--suave); background: var(--fundo); border-radius: 8px; padding: 6px 8px; margin-top: 8px; }
+.ret .saiu { display: inline-block; font-size: 12px; background: #fef2f2; color: #991b1b; border-radius: 6px; padding: 1px 6px; margin-top: 8px; }
+.chip-dif { display: inline-block; font-size: 12px; font-weight: 600; color: #fff; border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
+.excluir { margin-top: 10px; width: 100%; background: #fff; border: 1.5px solid #fecaca; color: #991b1b; border-radius: 10px; padding: 7px; font-weight: 600; font-size: 14px; }
+.limpar-tudo { background: none; border: 0; color: var(--suave); text-decoration: underline; font-size: 13px; }

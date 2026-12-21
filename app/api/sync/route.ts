@@ -85,7 +85,12 @@ export async function POST(req: NextRequest) {
   });
 
   if (upserts.length) {
-    const { error } = await db.from("visitas").upsert(upserts, { onConflict: "job_id" });
+    let { error } = await db.from("visitas").upsert(upserts, { onConflict: "job_id" });
+    if (error && /column/i.test(error.message)) {
+      // Banco ainda sem as colunas novas (cliente, telefone...): grava sem elas até o SQL ser rodado
+      const semNovas = upserts.map(({ cliente_nome, telefone, complemento, descricao, ...resto }) => resto);
+      ({ error } = await db.from("visitas").upsert(semNovas, { onConflict: "job_id" }));
+    }
     if (error) return erro(error);
   }
 

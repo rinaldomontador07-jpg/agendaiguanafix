@@ -49,12 +49,17 @@ create table public.visitas (
   lat             double precision,
   lng             double precision,
   valor_centavos  int,
+  cliente_nome    text,
+  telefone        text,
+  complemento     text,
+  descricao       text,
   status          text   not null default 'ativo'
                   check (status in ('ativo', 'removido', 'concluido')),
   dificuldade     text check (dificuldade in ('facil', 'facil_medio', 'medio', 'dificil')),
   data_anterior   date,
   reagendado_em   timestamptz,
   removido_em     timestamptz,
+  historico_excluido_em timestamptz,    -- apagado da lista "serviços retirados"
   criado_em       timestamptz not null default now(),
   atualizado_em   timestamptz not null default now()
 );
@@ -71,7 +76,7 @@ create policy "editar dificuldade" on public.visitas
 
 -- O app só pode alterar a coluna "dificuldade"; o resto só o servidor (sync) altera
 revoke insert, update, delete on public.visitas from anon, authenticated;
-grant update (dificuldade) on public.visitas to authenticated;
+grant update (dificuldade, historico_excluido_em) on public.visitas to authenticated;
 
 -- ---------- Eventos (histórico: removidos / reagendados) ----------
 create table public.eventos (
@@ -114,5 +119,5 @@ grant all on all sequences in schema public to service_role;
 
 grant select on public.perfis, public.visitas, public.eventos to authenticated;
 grant update (visto_em, excluido_em) on public.eventos to authenticated;
-grant update (dificuldade) on public.visitas to authenticated;
+grant update (dificuldade, historico_excluido_em) on public.visitas to authenticated;
 grant select, insert, update, delete on public.push_inscricoes to authenticated;

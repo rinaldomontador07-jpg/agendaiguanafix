@@ -6,7 +6,9 @@ export type VisitaIguana = {
   whenTimeFrom?: number;
   whenTimeTo?: number;
   moment?: string;
-  address?: { fullAddress?: string };
+  address?: { fullAddress?: string; complement?: string };
+  customerName?: string;
+  phone?: string;
   locationName?: string;
   lat?: number;
   lng?: number;
@@ -50,6 +52,18 @@ export function movel(v: VisitaIguana) {
   return t.trim() || null;
 }
 
+/** "| [123] Mesa (x1) |<br/>MM: Montagem" -> texto em linhas, sem símbolos */
+export function limparDescricao(texto?: string) {
+  return (texto ?? "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\|/g, " ")
+    .split("\n")
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** Converte a visita da API em uma linha da tabela "visitas" (sem mexer na dificuldade) */
 export function paraLinha(v: VisitaIguana, conta: string) {
   return {
@@ -70,5 +84,9 @@ export function paraLinha(v: VisitaIguana, conta: string) {
     lat: v.lat ?? null,
     lng: v.lng ?? null,
     valor_centavos: v.amountToBePaidInCents ?? null,
+    cliente_nome: v.customerName?.trim() || null,
+    telefone: v.phone?.trim() || null,
+    complemento: v.address?.complement?.trim() || null,
+    descricao: limparDescricao(v.jobDescription) || null,
   };
 }

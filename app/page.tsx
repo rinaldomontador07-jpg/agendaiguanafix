@@ -60,6 +60,11 @@ function Agenda({ perfil }: { perfil: Perfil }) {
         <button className="acao" onClick={sair}>Sair</button>
       </header>
       <main>
+        <Link href="/retirados" className="cartao link-lista">
+          <span>🗂 Todos os serviços retirados</span>
+          <span>›</span>
+        </Link>
+
         <Notificacoes />
 
         {dados && <Avisos avisos={dados.removidos} aoMudar={recarregar} />}
