@@ -44,6 +44,7 @@ export async function POST(req: NextRequest) {
   const db = supabaseAdmin();
   const hoje = hojeSP();
   const agora = new Date().toISOString();
+  const tagLote = `removido-${conta}-${Date.now()}`; // identifica a notificação deste lote no celular
 
   // Converte (ignorando visitas já finalizadas) e remove jobIds repetidos
   const porJob = new Map<number, Linha>();
@@ -65,11 +66,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ignorado: true, motivo: "lista vazia suspeita" });
   }
 
-  const eventos: { conta: string; job_id: number; tipo: string; descricao: string }[] = [];
+  // Trabalhos que tinham "saído" e voltaram (o cliente reagendou e você aceitou)
+  const { data: removidosAntes } = await db
+    .from("visitas")
+    .select("job_id, data, periodo")
+    .eq("conta", conta)
+    .eq("status", "removido")
+    .gte("removido_em", new Date(Date.now() - 30 * 86400_000).toISOString());
+  const naLista = new Set(ids);
+  const voltaram = new Map<number, { data: string; periodo: string }>(
+    (removidosAntes ?? []).filter((r) => naLista.has(r.job_id)).map((r) => [r.job_id, r]),
+  );
+
+  const eventos: { conta: string; job_id: number; tipo: string; descricao: string; push_tag?: string }[] = [];
   const removidos: { descricao: string; data: string }[] = [];
 
   const upserts = linhas.map((l) => {
-    const a = antigos.get(l.job_id);
+    const a = antigos.get(l.job_id) ?? voltaram.get(l.job_id);
     const extra: Record<string, unknown> = { status: "ativo", removido_em: null, atualizado_em: agora };
     if (a && (a.data !== l.data || a.periodo !== l.periodo)) {
       extra.data_anterior = a.data;
@@ -102,7 +115,7 @@ export async function POST(req: NextRequest) {
     if (futuro) {
       const descricao = descrever(a);
       removidos.push({ descricao, data: a.data });
-      eventos.push({ conta, job_id: a.job_id, tipo: "removido", descricao });
+      eventos.push({ conta, job_id: a.job_id, tipo: "removido", descricao, push_tag: tagLote });
     } else {
       concluidos++;
     }
@@ -114,30 +127,98 @@ export async function POST(req: NextRequest) {
   }
 
   if (eventos.length) {
-    const { error } = await db.from("eventos").insert(eventos);
+    let { error } = await db.from("eventos").insert(eventos);
+    if (error && /column/i.test(error.message)) {
+      // Banco ainda sem a coluna push_tag: grava sem ela até o SQL ser rodado
+      ({ error } = await db.from("eventos").insert(eventos.map(({ push_tag, ...resto }) => resto)));
+    }
     if (error) return erro(error);
+  }
+
+  // Voltou para a agenda: apaga o aviso de "saiu" e troca a notificação do celular
+  if (voltaram.size) {
+    const jobs = [...voltaram.keys()];
+    let r = await db
+      .from("eventos")
+      .select("id, job_id, push_tag")
+      .eq("conta", conta)
+      .eq("tipo", "removido")
+      .is("excluido_em", null)
+      .in("job_id", jobs);
+    if (r.error && /column/i.test(r.error.message)) {
+      r = (await db
+        .from("eventos")
+        .select("id, job_id")
+        .eq("conta", conta)
+        .eq("tipo", "removido")
+        .is("excluido_em", null)
+        .in("job_id", jobs)) as typeof r;
+    }
+    const avisos = r.data ?? [];
+    if (avisos.length) {
+      const { error } = await db
+        .from("eventos")
+        .update({ excluido_em: agora })
+        .in("id", avisos.map((x) => x.id));
+      if (error) return erro(error);
+
+      const tags = [...new Set(avisos.map((x) => x.push_tag as string | null).filter((t): t is string => !!t))];
+      if (tags.length) {
+        const { donos } = await destinatariosDaConta(conta);
+        for (const tag of tags) {
+          const { data: restantes } = await db
+            .from("eventos")
+            .select("descricao")
+            .eq("conta", conta)
+            .eq("tipo", "removido")
+            .eq("push_tag", tag)
+            .is("excluido_em", null);
+          if (restantes?.length) {
+            // Ainda sobraram trabalhos desse lote: a notificação passa a listar só os que faltam
+            await enviarPush(donos, {
+              title:
+                restantes.length === 1
+                  ? "⚠️ Trabalho saiu da sua agenda"
+                  : `⚠️ ${restantes.length} trabalhos saíram da sua agenda`,
+              body: restantes.map((x) => (restantes.length === 1 ? x.descricao : "• " + x.descricao)).join("\n"),
+              url: "/",
+              tag,
+              silenciosa: true,
+            });
+          } else {
+            const textos = avisos
+              .filter((x) => x.push_tag === tag)
+              .map((x) => porJob.get(x.job_id as number))
+              .filter((l): l is Linha => !!l)
+              .map((l) => descrever(l));
+            await enviarPush(donos, {
+              title: "✅ Voltou para a sua agenda",
+              body: textos.join("\n"),
+              url: "/",
+              tag,
+              silenciosa: true,
+              fecharEm: 8000,
+            });
+          }
+        }
+      }
+    }
   }
 
   // Notificação dos removidos
   let notificacoes = 0;
   if (removidos.length) {
-    const { donos, outros, nomeDono } = await destinatariosDaConta(conta);
-    const montar = (de: string) =>
+    // Só o dono da agenda recebe o push (quem só consulta a agenda dele vê os avisos dentro do app)
+    const { donos } = await destinatariosDaConta(conta);
+    const aviso =
       removidos.length === 1
-        ? {
-            title: `⚠️ Trabalho saiu ${de}`,
-            body: removidos[0].descricao,
-            url: `/dia/${removidos[0].data}?conta=${conta}`,
-          }
+        ? { title: "⚠️ Trabalho saiu da sua agenda", body: removidos[0].descricao, url: `/dia/${removidos[0].data}` }
         : {
-            title: `⚠️ ${removidos.length} trabalhos saíram ${de}`,
+            title: `⚠️ ${removidos.length} trabalhos saíram da sua agenda`,
             body: removidos.map((x) => "• " + x.descricao).join("\n"),
-            url: `/?conta=${conta}`,
+            url: "/",
           };
-    const tag = `removido-${conta}-${Date.now()}`;
-    notificacoes =
-      (await enviarPush(donos, { ...montar("da sua agenda"), tag })).enviados +
-      (await enviarPush(outros, { ...montar(`da agenda do ${nomeDono}`), tag })).enviados;
+    notificacoes = (await enviarPush(donos, { ...aviso, tag: tagLote })).enviados;
   }
 
   return NextResponse.json({
@@ -145,6 +226,7 @@ export async function POST(req: NextRequest) {
     recebidos: linhas.length,
     reagendados: eventos.filter((e) => e.tipo === "reagendado").length,
     removidos: removidos.length,
+    voltaram: voltaram.size,
     concluidos,
     notificacoes,
   });

@@ -20,7 +20,17 @@ function configurarVapid() {
   vapidOk = true;
 }
 
-export type Aviso = { title: string; body: string; url?: string; tag?: string };
+export type Aviso = {
+  title: string;
+  body: string;
+  url?: string;
+  /** Mesma tag = a notificação nova substitui a anterior no celular */
+  tag?: string;
+  /** Sem som nem vibração (usado nas substituições) */
+  silenciosa?: boolean;
+  /** Fecha a notificação sozinha depois de tantos milissegundos (onde o celular permitir) */
+  fecharEm?: number;
+};
 
 /** Manda notificação push para todos os celulares inscritos dos usuários informados */
 export async function enviarPush(userIds: string[], aviso: Aviso) {

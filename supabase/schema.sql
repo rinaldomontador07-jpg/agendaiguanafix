@@ -106,7 +106,8 @@ create table public.eventos (
   descricao  text   not null,
   criado_em  timestamptz not null default now(),
   visto_em   timestamptz,           -- quando o aviso foi visto no app
-  excluido_em timestamptz           -- quando o usuário apagou o aviso
+  excluido_em timestamptz,          -- quando o usuário apagou o aviso
+  push_tag   text                   -- identifica a notificação do celular (para substituí-la depois)
 );
 
 create index eventos_conta on public.eventos (conta, criado_em desc);

@@ -10,13 +10,22 @@ self.addEventListener("push", (event) => {
     dados = { title: "Agenda", body: event.data ? event.data.text() : "" };
   }
   event.waitUntil(
-    self.registration.showNotification(dados.title || "Agenda", {
-      body: dados.body || "",
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
-      tag: dados.tag,
-      data: { url: dados.url || "/" },
-    }),
+    (async () => {
+      await self.registration.showNotification(dados.title || "Agenda", {
+        body: dados.body || "",
+        icon: "/icon-192.png",
+        badge: "/icon-192.png",
+        tag: dados.tag,
+        silent: !!dados.silenciosa,
+        data: { url: dados.url || "/" },
+      });
+      // Notificações de "voltou para a agenda" se fecham sozinhas (se o celular deixar)
+      if (dados.fecharEm && dados.tag) {
+        await new Promise((r) => setTimeout(r, dados.fecharEm));
+        const abertas = await self.registration.getNotifications({ tag: dados.tag });
+        abertas.forEach((n) => n.close());
+      }
+    })(),
   );
 });
 
