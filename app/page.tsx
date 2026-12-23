@@ -26,7 +26,11 @@ function Agenda({ perfil }: { perfil: Perfil }) {
   const { dados, erro, recarregar } = useDados(async () => {
     const db = supabase();
     const [v, e] = await Promise.all([
-      db.from("visitas").select("*").eq("conta", conta).eq("status", "ativo").gte("data", hoje).order("data").order("hora_inicio"),
+      db
+        .from("visitas")
+        .select("job_id, data, periodo, hora_inicio, hora_fim, valor_centavos, dificuldade, endereco")
+        .eq("conta", conta)
+        .eq("status", "ativo").gte("data", hoje).order("data").order("hora_inicio"),
       db
         .from("eventos")
         .select("id, job_id, descricao, criado_em, visto_em")
