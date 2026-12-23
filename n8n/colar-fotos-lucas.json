@@ -1,0 +1,161 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// Visitas que ainda não têm foto: o app diz quais buscar (no máximo 15 por vez)\nconst ids = $input.first().json.fotosPendentes || [];\nreturn ids.map((id) => ({ json: { visitId: id } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        220
+      ],
+      "id": "fotos-lista-lucas",
+      "name": "Fotos pendentes Lucas"
+    },
+    {
+      "parameters": {
+        "url": "=https://proapp.iguanafix.com/prod/v1/company/visit/{{ $json.visitId }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            },
+            {
+              "name": "user-agent",
+              "value": "IguanaFix/369 CFNetwork/3896.100.1.2.1 Darwin/27.0.0"
+            },
+            {
+              "name": "x-app-build",
+              "value": "369"
+            },
+            {
+              "name": "x-app-version",
+              "value": "4.6.0"
+            },
+            {
+              "name": "x-brand",
+              "value": "Apple"
+            },
+            {
+              "name": "x-device-id",
+              "value": "5353C7A9-DB5D-4A74-9114-580A65AAD644"
+            },
+            {
+              "name": "x-device-timezone",
+              "value": "America/Sao_Paulo"
+            },
+            {
+              "name": "x-model",
+              "value": "iPhone 14"
+            },
+            {
+              "name": "x-system-name",
+              "value": "iOS"
+            },
+            {
+              "name": "x-system-version",
+              "value": "27.0.1"
+            }
+          ]
+        },
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 3,
+              "batchInterval": 700
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1180,
+        220
+      ],
+      "id": "fotos-detalhe-lucas",
+      "name": "Detalhe da visita Lucas",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Guarda só o necessário de cada detalhe (id + anexos) e junta tudo em um envio\nconst detalhes = $input.all()\n  .map((i) => i.json)\n  .filter((j) => j && j.data && j.data.id)\n  .map((j) => ({\n    id: j.data.id,\n    attachments: (j.data.attachments || []).map((a) => ({\n      code: a.code, filePath: a.filePath, image: a.image, contentType: a.contentType, createdOn: a.createdOn,\n    })),\n  }));\nreturn [{ json: { detalhes } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        220
+      ],
+      "id": "fotos-juntar-lucas",
+      "name": "Juntar detalhes Lucas"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://agendaiguanafix.vercel.app/api/fotos?conta=lucas",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-sync-secret",
+              "value": "COLE_AQUI_O_SYNC_SECRET"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1620,
+        220
+      ],
+      "id": "fotos-enviar-lucas",
+      "name": "Enviar fotos Lucas"
+    }
+  ],
+  "connections": {
+    "Fotos pendentes Lucas": {
+      "main": [
+        [
+          {
+            "node": "Detalhe da visita Lucas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detalhe da visita Lucas": {
+      "main": [
+        [
+          {
+            "node": "Juntar detalhes Lucas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Juntar detalhes Lucas": {
+      "main": [
+        [
+          {
+            "node": "Enviar fotos Lucas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

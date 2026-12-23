@@ -24,6 +24,8 @@ export type Visita = {
   endereco: string | null;
   codigo: string | null;
   employee_nome: string | null;
+  foto_url: string | null;
+  fotos: string[] | null;
   lat: number | null;
   lng: number | null;
   valor_centavos: number | null;

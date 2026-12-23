@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import ComLogin, { type Perfil } from "@/components/ComLogin";
+import Miniatura from "@/components/Miniatura";
 import TrocaAgenda from "@/components/TrocaAgenda";
 import { supabase } from "@/lib/supabase";
 import { useDados } from "@/lib/useDados";
@@ -102,6 +103,7 @@ function Retirados({ perfil }: { perfil: Perfil }) {
           const mapa = v.lat && v.lng ? `https://www.google.com/maps/search/?api=1&query=${v.lat},${v.lng}` : null;
           return (
             <div key={v.job_id} className="cartao trab ret removido-info" style={{ borderLeftColor: corDificuldade(v.dificuldade) }}>
+              <Miniatura v={v} />
               <h3>{v.movel ?? v.titulo ?? "Trabalho"}</h3>
               <div className="linha">
                 <span>

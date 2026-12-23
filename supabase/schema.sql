@@ -72,6 +72,9 @@ create table public.visitas (
   telefone        text,
   complemento     text,
   descricao       text,
+  foto_url        text,           -- primeira foto do móvel
+  fotos           text[],         -- todas as fotos do móvel
+  fotos_checado_em timestamptz,   -- última vez que o n8n buscou as fotos desta visita
   status          text   not null default 'ativo'
                   check (status in ('ativo', 'removido', 'concluido')),
   dificuldade     text check (dificuldade in ('facil', 'facil_medio', 'medio', 'dificil')),

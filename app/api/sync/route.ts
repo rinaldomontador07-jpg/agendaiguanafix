@@ -221,12 +221,33 @@ export async function POST(req: NextRequest) {
     notificacoes = (await enviarPush(donos, { ...aviso, tag: tagLote })).enviados;
   }
 
+  // Fotos que ainda faltam: o n8n busca os detalhes dessas visitas e manda para /api/fotos.
+  // Cada visita entregue fica "marcada" por 6 horas, para não repetir se a busca falhar.
+  let fotosPendentes: number[] = [];
+  const seisHoras = new Date(Date.now() - 6 * 3600_000).toISOString();
+  const { data: pend, error: ePend } = await db
+    .from("visitas")
+    .select("visit_id")
+    .eq("conta", conta)
+    .eq("status", "ativo")
+    .gte("data", hoje)
+    .is("foto_url", null)
+    .or(`fotos_checado_em.is.null,fotos_checado_em.lt.${seisHoras}`)
+    .order("fotos_checado_em", { ascending: true, nullsFirst: true })
+    .order("data", { ascending: true })
+    .limit(15);
+  if (!ePend && pend?.length) {
+    fotosPendentes = pend.map((p) => p.visit_id as number);
+    await db.from("visitas").update({ fotos_checado_em: agora }).eq("conta", conta).in("visit_id", fotosPendentes);
+  }
+
   return NextResponse.json({
     conta,
     recebidos: linhas.length,
     reagendados: eventos.filter((e) => e.tipo === "reagendado").length,
     removidos: removidos.length,
     voltaram: voltaram.size,
+    fotosPendentes,
     concluidos,
     notificacoes,
   });

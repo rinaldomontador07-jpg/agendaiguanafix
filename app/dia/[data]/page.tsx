@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import ComLogin, { type Perfil } from "@/components/ComLogin";
+import Miniatura from "@/components/Miniatura";
 import TrocaAgenda from "@/components/TrocaAgenda";
 import { supabase } from "@/lib/supabase";
 import { useDados } from "@/lib/useDados";
@@ -179,6 +180,7 @@ function Trabalho({
           ✕
         </button>
       )}
+      <Miniatura v={v} />
       <h3>{v.movel ?? "Trabalho"}</h3>
       <div className="linha">
         <span>
