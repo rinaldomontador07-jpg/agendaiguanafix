@@ -1,11 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { gravarCache, lerCache } from "@/lib/cache";
 
-/** Carrega dados e recarrega sozinho ao voltar para o app e a cada minuto */
-export function useDados<T>(carregar: () => Promise<T>, deps: unknown[]) {
-  const [dados, setDados] = useState<T | null>(null);
+/**
+ * Carrega dados e recarrega sozinho ao voltar para o app e a cada minuto.
+ * Com `chaveCache`, mostra na hora a última versão guardada no celular e atualiza por trás
+ * (`atualizando` fica verdadeiro até a primeira resposta nova chegar).
+ */
+export function useDados<T>(carregar: () => Promise<T>, deps: unknown[], chaveCache?: string) {
+  const [dados, setDados] = useState<T | null>(() => (chaveCache ? lerCache<T>(chaveCache) : null));
   const [erro, setErro] = useState("");
+  const [atualizando, setAtualizando] = useState(true);
   const pedido = useRef(0);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -16,15 +22,22 @@ export function useDados<T>(carregar: () => Promise<T>, deps: unknown[]) {
       if (meu !== pedido.current) return; // chegou depois de uma troca de agenda: descarta
       setDados(r);
       setErro("");
+      setAtualizando(false);
+      if (chaveCache) gravarCache(chaveCache, r);
     } catch (e) {
-      if (meu === pedido.current) setErro((e as Error).message);
+      if (meu === pedido.current) {
+        setErro((e as Error).message);
+        setAtualizando(false);
+      }
     }
-  }, deps);
+  }, [...deps, chaveCache]);
 
-  // Ao mudar de agenda/dia, esvazia para não mostrar dados da outra agenda
-  const chave = JSON.stringify(deps);
+  // Ao mudar de agenda/dia, troca para o cache daquela agenda (ou esvazia) para não mostrar dados da outra
+  const chave = JSON.stringify([deps, chaveCache]);
   useEffect(() => {
-    setDados(null);
+    setDados(chaveCache ? lerCache<T>(chaveCache) : null);
+    setAtualizando(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave]);
 
   useEffect(() => {
@@ -38,5 +51,5 @@ export function useDados<T>(carregar: () => Promise<T>, deps: unknown[]) {
     };
   }, [recarregar]);
 
-  return { dados, erro, recarregar, setDados };
+  return { dados, erro, atualizando, recarregar, setDados };
 }

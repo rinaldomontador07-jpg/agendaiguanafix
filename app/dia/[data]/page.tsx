@@ -30,7 +30,7 @@ export default function PaginaDia() {
 }
 
 function Dia({ data, perfil }: { data: string; perfil: Perfil }) {
-  const { dados, erro, setDados } = useDados(async () => {
+  const { dados, erro, atualizando, setDados } = useDados(async () => {
     const db = supabase();
     const { data: v, error } = await db
       .from("visitas")
@@ -53,7 +53,7 @@ function Dia({ data, perfil }: { data: string; perfil: Perfil }) {
     if (e2) throw e2;
     const vivos = new Set((ev ?? []).map((x) => x.job_id as number));
     return lista.filter((x) => x.status !== "removido" || vivos.has(x.job_id));
-  }, [data, perfil.contaAtiva]);
+  }, [data, perfil.contaAtiva], `dia:${perfil.user_id}:${perfil.contaAtiva}:${data}`);
 
   async function mudarDificuldade(v: VisitaDia, d: Dificuldade) {
     const nova = v.dificuldade === d ? null : d; // tocar de novo desmarca
@@ -133,6 +133,7 @@ function Dia({ data, perfil }: { data: string; perfil: Perfil }) {
       </header>
       <main>
         <TrocaAgenda perfil={perfil} />
+        {atualizando && dados && <div className="atualizando">Atualizando…</div>}
         {erro && <div className="erro">Erro ao carregar: {erro}</div>}
         {!dados && !erro && <div className="vazio-msg">Carregando…</div>}
         {porColaborador.size > 0 && (

@@ -45,7 +45,7 @@ export default function PaginaRetirados() {
 }
 
 function Retirados({ perfil }: { perfil: Perfil }) {
-  const { dados, erro, setDados, recarregar } = useDados(async () => {
+  const { dados, erro, atualizando, setDados, recarregar } = useDados(async () => {
     const { data, error } = await supabase()
       .from("visitas")
       .select("*")
@@ -56,7 +56,7 @@ function Retirados({ perfil }: { perfil: Perfil }) {
       .limit(LIMITE);
     if (error) throw error;
     return data as Retirado[];
-  }, [perfil.contaAtiva]);
+  }, [perfil.contaAtiva], `retirados:${perfil.user_id}:${perfil.contaAtiva}`);
 
   async function excluir(ids: number[], pergunta: string) {
     if (!confirm(pergunta)) return;
@@ -83,6 +83,7 @@ function Retirados({ perfil }: { perfil: Perfil }) {
       </header>
       <main>
         <TrocaAgenda perfil={perfil} />
+        {atualizando && dados && <div className="atualizando">Atualizando…</div>}
         {erro && <div className="erro">Erro ao carregar: {erro}</div>}
         {!dados && !erro && <div className="vazio-msg">Carregando…</div>}
         {dados?.length === 0 && <div className="vazio-msg">Nenhum serviço retirado. 🎉</div>}

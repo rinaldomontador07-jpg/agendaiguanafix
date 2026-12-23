@@ -7,6 +7,7 @@ import Avisos, { type Aviso } from "@/components/Avisos";
 import Notificacoes from "@/components/Notificacoes";
 import TrocaAgenda from "@/components/TrocaAgenda";
 import { supabase } from "@/lib/supabase";
+import { limparCache } from "@/lib/cache";
 import { useDados } from "@/lib/useDados";
 import { agruparPorEndereco, corDificuldade, dataCurta, diaSemana, ehManha, hojeSP, reais, somarDias, type Visita } from "@/lib/formato";
 
@@ -23,7 +24,7 @@ function Agenda({ perfil }: { perfil: Perfil }) {
   const minha = conta === perfil.conta;
   const rotulo = perfil.contas.find((c) => c.conta === conta)?.rotulo ?? "Minha agenda";
 
-  const { dados, erro, recarregar } = useDados(async () => {
+  const { dados, erro, atualizando, recarregar } = useDados(async () => {
     const db = supabase();
     const [v, e] = await Promise.all([
       db
@@ -43,7 +44,7 @@ function Agenda({ perfil }: { perfil: Perfil }) {
     if (v.error) throw v.error;
     if (e.error) throw e.error;
     return { visitas: v.data as Visita[], removidos: e.data as Aviso[] };
-  }, [hoje, conta]);
+  }, [hoje, conta], `home:${perfil.user_id}:${conta}`);
 
   // Agrupa por dia; mostra pelo menos 14 dias seguidos (inclusive os vazios)
   const porDia = new Map<string, Visita[]>();
@@ -55,6 +56,7 @@ function Agenda({ perfil }: { perfil: Perfil }) {
   for (const d of [...porDia.keys()].sort()) if (d > limite) dias.push(d);
 
   const sair = async () => {
+    limparCache();
     await supabase().auth.signOut();
     router.replace("/login");
   };
@@ -80,6 +82,7 @@ function Agenda({ perfil }: { perfil: Perfil }) {
 
         {dados && <Avisos avisos={dados.removidos} aoMudar={recarregar} marcarVisto={minha} />}
 
+        {atualizando && dados && <div className="atualizando">Atualizando…</div>}
         {erro && <div className="erro">Erro ao carregar: {erro}</div>}
         {!dados && !erro && <div className="vazio-msg">Carregando…</div>}
 

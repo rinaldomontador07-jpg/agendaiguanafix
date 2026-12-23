@@ -121,7 +121,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Junta todas as páginas da agenda em uma lista só\nconst visits = [];\nfor (const item of $input.all()) {\n  const b = item.json;\n  if (!b || b.success === false || !b.data || !Array.isArray(b.data.visits)) {\n    throw new Error(\"Resposta inesperada da agenda (token vencido?): \" + JSON.stringify(b).slice(0, 300));\n  }\n  visits.push(...b.data.visits);\n}\nreturn [{ json: { success: true, data: { visits } } }];"
+        "jsCode": "// Junta todas as páginas da agenda e mantém só os campos que o app usa\nconst CAMPOS = [\n  'id', 'jobId', 'whenDdMmYyyy', 'whenTimeFrom', 'whenTimeTo', 'moment', 'locationName', 'lat', 'lng',\n  'customerName', 'phone', 'jobTitle', 'jobCode', 'jobDescription', 'amountToBePaidInCents', 'finished', 'jobFinished',\n];\nconst visits = [];\nfor (const item of $input.all()) {\n  const b = item.json;\n  if (!b || b.success === false || !b.data || !Array.isArray(b.data.visits)) {\n    throw new Error(\"Resposta inesperada da agenda (token vencido?): \" + JSON.stringify(b).slice(0, 300));\n  }\n  for (const v of b.data.visits) {\n    const m = {};\n    for (const c of CAMPOS) if (v[c] !== undefined) m[c] = v[c];\n    if (v.address) m.address = { fullAddress: v.address.fullAddress, complement: v.address.complement };\n    if (v.assignedEmployee) m.assignedEmployee = { id: v.assignedEmployee.id, name: v.assignedEmployee.name };\n    visits.push(m);\n  }\n}\nreturn [{ json: { success: true, data: { visits } } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -254,7 +254,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Junta todas as páginas da agenda em uma lista só\nconst visits = [];\nfor (const item of $input.all()) {\n  const b = item.json;\n  if (!b || b.success === false || !b.data || !Array.isArray(b.data.visits)) {\n    throw new Error(\"Resposta inesperada da agenda (token vencido?): \" + JSON.stringify(b).slice(0, 300));\n  }\n  visits.push(...b.data.visits);\n}\nreturn [{ json: { success: true, data: { visits } } }];"
+        "jsCode": "// Junta todas as páginas da agenda e mantém só os campos que o app usa\nconst CAMPOS = [\n  'id', 'jobId', 'whenDdMmYyyy', 'whenTimeFrom', 'whenTimeTo', 'moment', 'locationName', 'lat', 'lng',\n  'customerName', 'phone', 'jobTitle', 'jobCode', 'jobDescription', 'amountToBePaidInCents', 'finished', 'jobFinished',\n];\nconst visits = [];\nfor (const item of $input.all()) {\n  const b = item.json;\n  if (!b || b.success === false || !b.data || !Array.isArray(b.data.visits)) {\n    throw new Error(\"Resposta inesperada da agenda (token vencido?): \" + JSON.stringify(b).slice(0, 300));\n  }\n  for (const v of b.data.visits) {\n    const m = {};\n    for (const c of CAMPOS) if (v[c] !== undefined) m[c] = v[c];\n    if (v.address) m.address = { fullAddress: v.address.fullAddress, complement: v.address.complement };\n    if (v.assignedEmployee) m.assignedEmployee = { id: v.assignedEmployee.id, name: v.assignedEmployee.name };\n    visits.push(m);\n  }\n}\nreturn [{ json: { success: true, data: { visits } } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
